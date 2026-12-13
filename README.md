@@ -1,14 +1,14 @@
 # InsightAgent
 
-InsightAgent is a conversational AI business analyst prototype. It uses natural language to query the Olist Brazilian e commerce dataset and supports contextual follow up questions.
+InsightAgent is a conversational AI business analyst prototype for business leaders. It uses natural language to query the Olist Brazilian e commerce dataset, supports contextual follow up questions, and presents evidence with executive interpretation.
 
 ## Run locally
 
 1. Create and activate a Python virtual environment.
-2. Install dependencies: `python -m pip install -r requirements.txt`
+2. Install dependencies: `python -m pip install -r requirements.txt`.
 3. Copy `.env.example` to `.env` and add your OpenAI API key.
-4. Ensure the database exists at `data/database/insight_agent.duckdb`.
-5. Start the app: `streamlit run app.py`
+4. Ensure the DuckDB database exists at `data/database/insight_agent.duckdb`.
+5. Start the app: `python -m streamlit run app.py`.
 
 ## Build the database
 
@@ -16,12 +16,43 @@ The curated CSV files are excluded from Git. Place these files under `data/curat
 
 Then run `python -m src.database.schema` to create the DuckDB database.
 
-## Demo experience
+## Demo conversation
 
-Ask a business question, then follow up using the conversation context. Example: monthly revenue trend, largest decline, categories contributing to the decline, and states most affected.
+A recommended executive storyline:
 
-## Configuration
+1. What was the monthly revenue trend in 2018?
+2. Revenue appears to have weakened since June. What is driving the decline: fewer orders, lower average order value, or product mix?
+3. Is the decline concentrated in a few product categories, or is it broad based?
+4. For the categories most affected, are fewer customers purchasing or are existing customers ordering less?
+5. Based on this analysis, what are the three most important business actions you recommend?
 
-Set `OPENAI_API_KEY` in your local `.env` file or hosting platform secrets. Never commit API keys or customer data.
+The user can ask any other business question or change direction at any point. InsightAgent suggests at most one evidence based next investigation and waits for explicit user approval before running it. Each trend chart includes the underlying monthly values and a three month rolling average.
 
-The first interface is Streamlit. The agent engine remains separate so a Teams interface can be added later.
+## Demo security and hosting
+
+For a private temporary Streamlit deployment, configure these values in Streamlit Community Cloud app secrets:
+
+```toml
+OPENAI_API_KEY = "your_api_key"
+DEMO_PASSWORD = "a_strong_temporary_password"
+```
+
+The password gate is enabled when `DEMO_PASSWORD` is configured. Keep the repository private if it contains any non public data. Never commit `.env`, API keys, or private datasets.
+
+The DuckDB database is intentionally excluded from Git. A hosted deployment also needs the database file at `data/database/insight_agent.duckdb`. Prepare and provide that file through an appropriate private deployment process before publishing the app. Do not assume the app is deployable until the hosted database path is verified.
+
+Use an OpenAI project key dedicated to the demo and set a spending limit in the OpenAI platform. The app's final demo summary reports measured question count, elapsed processing time, API calls, input and output tokens, and an estimated API cost. Cost estimation uses the configured standard gpt-4o-mini token rates and should be checked against current pricing before recording.
+
+## Validation
+
+Run a syntax check before launching:
+
+```powershell
+python -m compileall -q app.py src
+```
+
+Then run the acceptance questions against the actual local database. Confirm the generated SQL and returned evidence for category and customer comparisons before recording.
+
+## Architecture
+
+The Streamlit interface is separate from the agent engine. The planner, SQL generator, analysis component and response generator each handle a focused part of the workflow. DuckDB access is read only and accepts a single SELECT or WITH statement.
