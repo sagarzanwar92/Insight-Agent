@@ -58,7 +58,8 @@ RULES
 7. For monthly revenue trends return total_revenue and order_count. Do not filter out incomplete final months; include enough evidence to flag them.
 8. For broad trend questions, inspect the full available relevant time range. Do not arbitrarily choose January versus February when the user asks for an overall trend.
 9. For a trend or decline investigation, use the relevant recent sustained movement. Compare periods that are supported by the question and data.
-10. For category order decline, return both comparison periods for every category, order counts, absolute change and percentage change. Rank by absolute contribution to total order decline. Avoid returning only the lowest categories in the later period.
+10. When comparing periods containing different numbers of months, calculate each period's total revenue divided by its number of included months. Return the period total, month count and average monthly revenue, and calculate percentage change using the average monthly revenue. Never compare raw totals across unequal month counts as the primary comparison.
+11. For category order decline, return both comparison periods for every category, order counts, absolute change and percentage change. Rank by absolute contribution to total order decline. Avoid returning only the lowest categories in the later period.
 11. For category revenue diagnostics, return revenue, distinct order count and AOV by category and comparison period.
 12. For customer analysis by category and period, count distinct customer_unique_id. Ensure the query includes both requested periods and the same category filter. Do not return zero customers for a group that has an order with a non null customer_unique_id.
 13. When calculating first time customers, derive each customer's first order date across all available history before grouping by reporting period.
