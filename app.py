@@ -58,12 +58,29 @@ from src.agent.agent import run_agent, conversation_manager
 from src.tools.database_tools import DATABASE_PATH
 
 if not DATABASE_PATH.exists():
-    st.error("The InsightAgent database was not found.")
-    st.markdown(
-        "Place the prepared database at "
-        "`data/database/insight_agent.duckdb`. "
-        "See the README for database setup instructions."
-    )
+    hf_token = get_setting("HF_TOKEN")
+    if not hf_token:
+        st.error("Hugging Face access token is missing. Add HF_TOKEN to your hosting secrets.")
+        st.stop()
+
+    try:
+        from huggingface_hub import hf_hub_download
+        import shutil
+
+        downloaded_database = hf_hub_download(
+            repo_id="Sagarzanwar92/insightagent-demo-data",
+            filename="insight_agent.duckdb",
+            repo_type="dataset",
+            token=hf_token,
+        )
+        DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(downloaded_database, DATABASE_PATH)
+    except Exception as exc:
+        st.error(f"Unable to download the InsightAgent database: {exc}")
+        st.stop()
+
+if not DATABASE_PATH.exists():
+    st.error("The InsightAgent database was not found after download.")
     st.stop()
 
 
