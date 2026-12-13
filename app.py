@@ -213,6 +213,8 @@ if prompt:
                 trend_words = (
                     "trend", "monthly", "over time", "by month",
                     "daily", "weekly", "quarterly", "across months",
+                    "months", "month by month", "changed over", "change over",
+                    "performance over", "across the year",
                 )
                 charts = (
                     make_trend_charts(state.context.get("last_results", []))
