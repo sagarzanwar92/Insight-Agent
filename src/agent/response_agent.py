@@ -2,6 +2,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from src.telemetry import record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -71,4 +72,5 @@ Write the business answer.
             },
         ],
     )
+    record_usage(response, "response")
     return response.choices[0].message.content.strip()
