@@ -3,6 +3,7 @@ import json
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from src.telemetry import record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -80,4 +81,5 @@ Assess the evidence for this question. Return the required JSON.
         ],
         response_format={"type": "json_object"},
     )
+    record_usage(response, "analysis")
     return json.loads(response.choices[0].message.content)
