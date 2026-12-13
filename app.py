@@ -140,39 +140,61 @@ def make_trend_charts(rows):
             and counts.iloc[-1] < prior_median * 0.25
         )
 
-    charts = []
-    for metric in metric_columns:
-        series = frame[["_period", metric]].dropna().copy()
-        if series.empty:
-            continue
-        if series["_period"].duplicated().any():
-            metric_name = str(metric).lower()
-            aggregation = "mean" if any(
-                token in metric_name
-                for token in ("average", "avg", "aov", "rate", "ratio", "percent", "margin", "duration", "days")
-            ) else "sum"
-            series = series.groupby("_period", as_index=False)[metric].agg(aggregation)
-        rolling_source = series[metric].copy()
-        if partial_final_period:
-            rolling_source = rolling_source.where(
-                series["_period"] != series["_period"].max()
+    # Render at most one chart, prioritising the metric relevant to the user's question.
+    metric_name_lookup = {str(metric).lower(): metric for metric in metric_columns}
+    preferred_tokens = (
+        ("revenue", ("revenue", "sales")),
+        ("delivery", ("delivery", "duration", "days")),
+        ("order", ("order_count", "orders", "order_volume")),
+        ("customer", ("customer_count", "customers")),
+        ("average order value", ("aov", "average_order_value")),
+    )
+    selected_metric = None
+    question_text = str(rows[0]).lower()
+    for label, tokens in preferred_tokens:
+        if label in question_text:
+            selected_metric = next(
+                (metric for name, metric in metric_name_lookup.items()
+                 if any(token in name for token in tokens)),
+                None,
             )
-        series["3 month rolling average"] = rolling_source.rolling(
-            window=3, min_periods=3
-        ).mean()
-        chart = series.rename(
-            columns={
-                "_period": period_label,
-                metric: str(metric).replace("_", " ").title(),
-            }
-        ).set_index(period_label)
-        charts.append({
-            "title": str(metric).replace("_", " ").title(),
-            "rolling_label": rolling_label,
-            "partial_final_period_excluded": partial_final_period,
-            "data": chart.reset_index().to_dict(orient="records"),
-        })
-    return charts
+            if selected_metric is not None:
+                break
+    if selected_metric is None:
+        selected_metric = metric_columns[0] if metric_columns else None
+    if selected_metric is None:
+        return []
+
+    series = frame[["_period", selected_metric]].dropna().copy()
+    if series.empty:
+        return []
+    if series["_period"].duplicated().any():
+        metric_name = str(selected_metric).lower()
+        aggregation = "mean" if any(
+            token in metric_name
+            for token in ("average", "avg", "aov", "rate", "ratio", "percent", "margin", "duration", "days")
+        ) else "sum"
+        series = series.groupby("_period", as_index=False)[selected_metric].agg(aggregation)
+    rolling_source = series[selected_metric].copy()
+    if partial_final_period:
+        rolling_source = rolling_source.where(
+            series["_period"] != series["_period"].max()
+        )
+    series["3 month rolling average"] = rolling_source.rolling(
+        window=3, min_periods=3
+    ).mean()
+    chart = series.rename(
+        columns={
+            "_period": period_label,
+            selected_metric: str(selected_metric).replace("_", " ").title(),
+        }
+    ).set_index(period_label)
+    return [{
+        "title": str(selected_metric).replace("_", " ").title(),
+        "rolling_label": rolling_label,
+        "partial_final_period_excluded": partial_final_period,
+        "data": chart.reset_index().to_dict(orient="records"),
+    }]
 
 
 def render_charts(charts):
@@ -234,15 +256,19 @@ if prompt:
             try:
                 answer = run_agent(st.session_state.conversation_id, prompt)
                 state = conversation_manager.get_or_create(st.session_state.conversation_id)
+                prompt_lower = prompt.lower()
                 trend_words = (
-                    "trend", "monthly", "over time", "by month",
-                    "daily", "weekly", "quarterly", "across months",
-                    "months", "month by month", "changed over", "change over",
-                    "performance over", "across the year",
+                    "trend", "over time", "month by month", "changed over",
+                    "change over", "performance over", "across the year",
                 )
+                explicit_chart_request = any(
+                    term in prompt_lower
+                    for term in ("show a chart", "show me a chart", "plot", "visualize", "graph")
+                )
+                requests_time_series = any(term in prompt_lower for term in trend_words)
                 charts = (
                     make_trend_charts(state.context.get("last_results", []))
-                    if any(term in prompt.lower() for term in trend_words)
+                    if requests_time_series or explicit_chart_request
                     else []
                 )
                 st.markdown(answer)
