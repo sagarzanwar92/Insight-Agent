@@ -76,6 +76,54 @@ RULES
 """
 
 
+
+def repair_sql(
+    question: str,
+    failed_sql: str,
+    database_error: str,
+    conversation_history: str = "",
+) -> str:
+    """Repair one failed read only query using DuckDB's exact error message."""
+    response = client.chat.completions.create(
+        model=SQL_MODEL,
+        messages=[
+            {
+                "role": "system",
+                "content": SQL_PROMPT + """
+REPAIR MODE
+You are repairing a SQL query that failed in DuckDB.
+Return one corrected read only SELECT or WITH query.
+Use the exact database error and failed query supplied by the user.
+Fix the underlying SQL issue. In particular, every selected non aggregate
+column in an aggregate query must be included in GROUP BY or be validly
+aggregated. Preserve the intended metrics, period definitions, customer
+cohort logic and distinct counting. Do not remove required dimensions or
+silently change the analysis. Do not invent columns or tables.
+Return only SQL, without Markdown fences or explanation.
+""",
+            },
+            {
+                "role": "user",
+                "content": f"""Conversation history:
+{conversation_history or 'No previous conversation.'}
+
+Business question:
+{question}
+
+Failed SQL:
+{failed_sql}
+
+Exact DuckDB error:
+{database_error}
+
+Return a corrected query.""",
+            },
+        ],
+    )
+    record_usage(response, "sql", model=SQL_MODEL)
+    return response.choices[0].message.content.strip()
+
+
 def generate_sql(question: str, conversation_history: str = "") -> str:
     response = client.chat.completions.create(
         model=SQL_MODEL,
