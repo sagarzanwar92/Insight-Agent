@@ -15,8 +15,7 @@ MAX_RESULT_ROWS_FOR_LLM = 100
 MAX_FINDINGS = 20
 
 APPROVAL_PATTERN = re.compile(
-    r"^\s*(yes|yeah|yep|sure|go ahead|please do|let'?s do that|"
-    r"let'?s investigate(?: that)?|investigate that|proceed|do it|check that)[.! ]*$",
+    r"^\s*(?:(?:yes|yeah|yep|sure)(?:[, ]+(?:let'?s investigate(?: that)?|let'?s do that|please|go ahead|do it|proceed))?|go ahead|please do|let'?s do that|let'?s investigate(?: that)?|investigate that|proceed|do it|check that)[.! ]*$",
     re.IGNORECASE,
 )
 
