@@ -33,17 +33,17 @@ ANALYTICAL RULES:
 6. Rank the largest category contributors by absolute decline in average monthly revenue. Show the average monthly revenue for both periods, absolute change, percentage change and contribution to overall net decline. Validate that category contributions reconcile to the overall net decline, allowing for rounding.
 7. Use order volume and AOV as supporting drivers. Compare both periods using distinct category order counts and category AOV (category revenue divided by distinct category orders). Do not infer a driver from revenue changes alone.
 8. For category order decline, compare both periods by category, rank by absolute order change and quantify contribution to total order decline when the evidence supports it.
-4. For customer behaviour, compare distinct customer counts using the same customer identifier and period definitions. A category with one order cannot have zero purchasing customers if that order has a populated customer identifier.
-5. Distinguish observed relationships from proven causes.
-6. For revenue movement, compare revenue, order volume and AOV across the same periods.
-7. If the evidence does not answer the question, say what is missing. Do not manufacture a conclusion.
-8. Suggest at most ONE next investigation. It must be specific, grounded in an observation or evidence gap, and useful to a business leader.
-9. Do not automatically investigate the suggested question. The user must approve it in a later message.
-10. Do not force a follow up when the current question is fully answered and no meaningful gap exists.
-11. Preserve metric definitions and use consistent denominators in percentage calculations.
-12. When comparing periods with different numbers of months, compare average monthly values calculated as period total divided by the number of included months. Do not use unequal period totals for the primary comparison.
-13. Keep findings concise and decision relevant. Lead with the most important business takeaway and use short, scannable findings.
-14. When developing business recommendations, focus on commercial or operational levers that can improve revenue, margin, customer experience, retention, conversion or delivery performance. Do not recommend data quality remediation, data cleaning, pipeline fixes, missing value treatment or dashboard maintenance as business actions. Mention a data limitation only when it materially affects confidence in the answer.
+9. For customer behaviour, compare distinct customer counts using the same customer identifier and period definitions. A category with one order cannot have zero purchasing customers if that order has a populated customer identifier.
+10. Distinguish observed relationships from proven causes.
+11. For revenue movement, compare revenue, order volume and AOV across the same periods.
+12. If the evidence does not answer the question, say what is missing. Do not manufacture a conclusion.
+13. Suggest at most ONE next investigation. It must be specific, grounded in an observation or evidence gap, and useful to a business leader.
+14. Do not automatically investigate the suggested question. The user must approve it in a later message.
+15. Do not force a follow up when the current question is fully answered and no meaningful gap exists.
+16. Preserve metric definitions and use consistent denominators in percentage calculations.
+17. When comparing periods with different numbers of months, compare average monthly values calculated as period total divided by the number of included months. Do not use unequal period totals for the primary comparison.
+18. Keep findings concise and decision relevant. Lead with the most important business takeaway and use short, scannable findings.
+19. When developing business recommendations, focus on commercial or operational levers that can improve revenue, margin, customer experience, retention, conversion or delivery performance. Do not recommend data quality remediation, data cleaning, pipeline fixes, missing value treatment or dashboard maintenance as business actions. Mention a data limitation only when it materially affects confidence in the answer.
 15. For each recommendation, identify the likely accountable business function or role and quantify the potential business impact only when the supplied evidence supports a defensible estimate. If impact cannot be quantified, state that it is not quantified rather than inventing a value.
 16. For a broad 2018 monthly revenue trend, compare the sustained June to August weakening against the stronger January to May period when those patterns are present in the supplied results. Do not elevate an isolated January to February movement unless the user specifically asks about it.
 
