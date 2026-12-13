@@ -138,7 +138,7 @@ def render_charts(charts):
             continue
         chart_frame = chart_frame.set_index(chart_frame.columns[0])
         st.subheader(item["title"] + " trend")
-        st.caption("Monthly values alongside the three month rolling average.")
+        st.caption("Monthly values alongside the " + item["rolling_label"] + ".")
         st.line_chart(chart_frame, height=300)
 
 
