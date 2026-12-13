@@ -3,7 +3,7 @@ import json
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.telemetry import record_usage
+from src.telemetry import MODEL_NAME, record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -75,7 +75,7 @@ Database evidence:
 Assess the evidence for this question. Return the required JSON.
 """
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model=MODEL_NAME,
         messages=[
             {"role": "system", "content": ANALYSIS_PROMPT},
             {"role": "user", "content": analysis_input},
