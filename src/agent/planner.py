@@ -3,7 +3,7 @@ import json
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.telemetry import MODEL_NAME, record_usage
+from src.telemetry import PLANNER_MODEL, record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -70,12 +70,12 @@ Question or approved investigation to classify:
 {question}
 """
     response = client.chat.completions.create(
-        model=MODEL_NAME,
+        model=PLANNER_MODEL,
         messages=[
             {"role": "system", "content": PLANNER_PROMPT},
             {"role": "user", "content": planning_input},
         ],
         response_format={"type": "json_object"},
     )
-    record_usage(response, "planner")
+    record_usage(response, "planner", model=PLANNER_MODEL)
     return json.loads(response.choices[0].message.content)
