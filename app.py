@@ -95,10 +95,17 @@ def make_trend_charts(rows):
         )
         if date_col is None:
             return []
-        frame["_period"] = frame[date_col].astype(str)
-        frame = frame.sort_values("_period")
-        period_label = "Period"
-        rolling_label = "3 period rolling average"
+        parsed_dates = pd.to_datetime(frame[date_col], errors="coerce")
+        valid_dates = parsed_dates.notna()
+        if valid_dates.sum() < 2:
+            return []
+        frame = frame.loc[valid_dates].copy()
+        parsed_dates = parsed_dates.loc[valid_dates]
+        frame["_period"] = parsed_dates.dt.to_period("M").astype(str)
+        frame["_period_sort"] = parsed_dates.dt.to_period("M").astype("int64")
+        frame = frame.sort_values("_period_sort")
+        period_label = "Month"
+        rolling_label = "3 month rolling average"
 
     excluded = {"year", "month", "quarter", "week", "day"}
     metric_columns = []
@@ -131,6 +138,13 @@ def make_trend_charts(rows):
         series = frame[["_period", metric]].dropna().copy()
         if series.empty:
             continue
+        if series["_period"].duplicated().any():
+            metric_name = str(metric).lower()
+            aggregation = "mean" if any(
+                token in metric_name
+                for token in ("average", "avg", "aov", "rate", "ratio", "percent", "margin", "duration", "days")
+            ) else "sum"
+            series = series.groupby("_period", as_index=False)[metric].agg(aggregation)
         rolling_source = series[metric].copy()
         if partial_final_period and len(rolling_source) == len(frame):
             rolling_source.iloc[-1] = float("nan")
