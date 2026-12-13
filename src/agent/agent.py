@@ -18,7 +18,7 @@ def _format_history(messages):
 
 
 def run_agent(conversation_id: str, user_message: str) -> str:
-    """Run one conversational turn and retain context for follow up questions."""
+    """Run one conversational turn and retain context and evidence."""
     if not user_message or not user_message.strip():
         raise ValueError("Please enter a business question.")
 
@@ -67,6 +67,11 @@ def run_agent(conversation_id: str, user_message: str) -> str:
         results=all_results,
         conversation_history=response_context,
     )
+
+    # Keep the latest evidence available to the presentation layer.
+    state.context["last_results"] = all_results
+    state.context["last_question"] = user_message.strip()
+    state.context["last_plan"] = plan
     state.messages.append({"role": "assistant", "content": answer})
     conversation_manager.save(state)
     return answer
