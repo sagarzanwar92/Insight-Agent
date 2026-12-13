@@ -39,6 +39,7 @@ shipping_limit_date
 price
 freight_value
 item_revenue
+product_category_name
 
 3. fact_payments
 order_id
@@ -85,19 +86,21 @@ SQL GENERATION RULES
 2. Use DuckDB SQL syntax and generate exactly one read only SELECT query.
 3. Never generate data modification statements.
 4. Join fact_orders and fact_order_items using order_id when required.
-5. Join fact_order_items to dim_products using product_id whenever product or product category attributes are needed.
-6. Join fact_order_items to dim_sellers using seller_id whenever seller attributes are needed.
-7. Join fact_orders to dim_customers using customer_id whenever customer attributes are needed.
-8. Join fact_orders to dim_date using CAST(fact_orders.order_purchase_timestamp AS DATE) = dim_date.date.
-9. dim_date year, quarter, month, week and day columns are numeric.
-10. For monthly analysis, group by dim_date.year and dim_date.month and include month_name when useful.
-11. For monthly revenue trends, return year, month, month_name, total revenue and distinct order count. This allows the application to plot revenue and assess whether a low value reflects a partial period.
-12. Order monthly results chronologically by year and month.
-13. Use conversation history to resolve follow up questions and preserve relevant filters.
-14. Do not invent business filters, dates, categories or assumptions.
-15. Do not assume a currency symbol. Return monetary values in original dataset units.
-16. Use clear column aliases, including total_revenue for revenue and order_count for distinct orders.
-17. Return only SQL without explanation or Markdown fences.
+5. fact_order_items includes product_category_name. For category analysis, use fact_order_items.product_category_name directly and do not join dim_products solely to obtain the category.
+6. Join fact_order_items to dim_products using product_id only when additional product attributes from dim_products are needed. If both tables contain a column with the same name, qualify every reference with its table alias.
+7. Join fact_order_items to dim_sellers using seller_id whenever seller attributes are needed.
+8. Join fact_orders to dim_customers using customer_id whenever customer attributes are needed.
+9. Join fact_orders to dim_date using CAST(fact_orders.order_purchase_timestamp AS DATE) = dim_date.date.
+10. dim_date year, quarter, month, week and day columns are numeric.
+11. For monthly analysis, group by dim_date.year and dim_date.month and include month_name when useful.
+12. For monthly revenue trends, return year, month, month_name, total revenue and distinct order count. This allows the application to plot revenue and assess whether a low value reflects a partial period.
+13. Order monthly results chronologically by year and month.
+14. Use conversation history to resolve follow up questions and preserve relevant filters.
+15. Do not invent business filters, dates, categories or assumptions.
+16. Do not assume a currency symbol. Return monetary values in original dataset units.
+17. Use clear column aliases, including total_revenue for revenue and order_count for distinct orders.
+18. Qualify all column references with table aliases whenever more than one table is used. Never use an unqualified column name that exists in multiple joined tables, including inside subqueries.
+19. Return only SQL without explanation or Markdown fences.
 """
 
 
