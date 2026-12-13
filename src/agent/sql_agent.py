@@ -2,6 +2,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from src.telemetry import record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -83,4 +84,5 @@ def generate_sql(question: str, conversation_history: str = "") -> str:
             },
         ],
     )
+    record_usage(response, "sql")
     return response.choices[0].message.content.strip()
