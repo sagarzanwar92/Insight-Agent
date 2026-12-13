@@ -4,6 +4,7 @@ from src.agent.analysis_agent import analyze_data
 from src.agent.response_agent import generate_response
 from src.tools.database_tools import query_database
 from src.conversation.manager import ConversationManager
+from src.telemetry import start_turn, finish_turn
 import json
 import re
 
@@ -47,6 +48,7 @@ def run_agent(conversation_id: str, user_message: str) -> str:
     if not user_message or not user_message.strip():
         raise ValueError("Please enter a business question.")
 
+    start_turn()
     state = conversation_manager.get_or_create(conversation_id)
     history = _format_history(state.messages)
     message = user_message.strip()
@@ -121,6 +123,7 @@ def run_agent(conversation_id: str, user_message: str) -> str:
         conversation_history=json.dumps(response_context, default=str),
     )
 
+    state.context["last_telemetry"] = finish_turn()
     state.context["last_results"] = results
     state.context["last_question"] = message
     state.context["last_effective_question"] = effective_question
