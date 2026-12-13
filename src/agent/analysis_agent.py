@@ -27,7 +27,12 @@ METRIC DEFINITIONS:
 ANALYTICAL RULES:
 1. Use only supplied query results. Never invent values or calculations.
 2. Compare equivalent periods and populations.
-3. For category decline, compare both periods by category. Rank categories by absolute order change and quantify each category's contribution to the total decline when the data supports it.
+3. For category revenue movement across periods with unequal month counts, use average monthly revenue for each category (period revenue divided by the number of months). Treat this as the primary comparison and never rank categories using raw period totals.
+4. For category contribution analysis, use the overall net average monthly revenue decline across ALL categories as the denominator. Category contribution percentage = category average monthly revenue decline divided by overall net average monthly revenue decline, multiplied by 100. Include positive category growth as an offset, so growing categories have negative contribution percentages. Contributions from declining categories can exceed 100% when growth elsewhere offsets the decline. Never use the sum of only the top five declines as the denominator.
+5. Distinguish largest absolute decline, percentage decline within a category and contribution to overall net decline. They are different measures and must not be described interchangeably.
+6. Rank the largest category contributors by absolute decline in average monthly revenue. Show the average monthly revenue for both periods, absolute change, percentage change and contribution to overall net decline. Validate that category contributions reconcile to the overall net decline, allowing for rounding.
+7. Use order volume and AOV as supporting drivers. Compare both periods using distinct category order counts and category AOV (category revenue divided by distinct category orders). Do not infer a driver from revenue changes alone.
+8. For category order decline, compare both periods by category, rank by absolute order change and quantify contribution to total order decline when the evidence supports it.
 4. For customer behaviour, compare distinct customer counts using the same customer identifier and period definitions. A category with one order cannot have zero purchasing customers if that order has a populated customer identifier.
 5. Distinguish observed relationships from proven causes.
 6. For revenue movement, compare revenue, order volume and AOV across the same periods.
