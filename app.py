@@ -124,10 +124,14 @@ def make_trend_charts(rows):
     )
     partial_final_period = False
     if order_count_col is not None and len(frame) >= 4:
-        counts = pd.to_numeric(frame[order_count_col], errors="coerce")
+        counts = pd.DataFrame({
+            "_period": frame["_period"],
+            "_count": pd.to_numeric(frame[order_count_col], errors="coerce"),
+        }).groupby("_period")["_count"].sum().sort_index()
         prior_median = counts.iloc[:-1].median()
         partial_final_period = bool(
-            pd.notna(counts.iloc[-1])
+            len(counts) >= 4
+            and pd.notna(counts.iloc[-1])
             and pd.notna(prior_median)
             and prior_median > 0
             and counts.iloc[-1] < prior_median * 0.25
