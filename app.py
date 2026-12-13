@@ -13,11 +13,41 @@ st.set_page_config(
     layout="wide",
 )
 
+def get_setting(name, default=None):
+    try:
+        return st.secrets.get(name, os.getenv(name, default))
+    except Exception:
+        return os.getenv(name, default)
+
+
+def require_demo_password():
+    expected = get_setting("DEMO_PASSWORD")
+    if not expected:
+        return
+    if st.session_state.get("demo_authenticated"):
+        return
+    st.title("InsightAgent")
+    st.caption("Private portfolio demonstration")
+    password = st.text_input("Demo password", type="password")
+    if st.button("Enter demo", type="primary"):
+        if password == expected:
+            st.session_state.demo_authenticated = True
+            st.rerun()
+        st.error("Incorrect password.")
+    st.stop()
+
+
+require_demo_password()
+
+api_key = get_setting("OPENAI_API_KEY")
+if api_key:
+    os.environ["OPENAI_API_KEY"] = api_key
+
 st.title("InsightAgent")
 st.caption("Your conversational AI business analyst")
 
-if not os.getenv("OPENAI_API_KEY"):
-    st.error("OpenAI API key is missing. Add OPENAI_API_KEY to your .env file and restart the app.")
+if not api_key:
+    st.error("OpenAI API key is missing. Configure OPENAI_API_KEY in your local .env file or hosting secrets.")
     st.stop()
 
 from src.agent.agent import run_agent, conversation_manager
@@ -33,49 +63,83 @@ if not DATABASE_PATH.exists():
     st.stop()
 
 
-def make_chart_frame(rows):
-    """Build a chart from tabular SQL results when a time and metric exist."""
+def make_trend_charts(rows):
+    """Create a separate trend chart for each numeric metric, with its three month rolling average."""
     if not rows:
-        return None, None
+        return []
 
     frame = pd.DataFrame(rows)
     if frame.empty:
-        return None, None
+        return []
 
     lowered = {str(column).lower(): column for column in frame.columns}
-    metric = next(
-        (lowered[name] for name in lowered if any(token in name for token in ("revenue", "sales", "gmv"))),
-        None,
-    )
-    if metric is None:
-        return None, None
-
     if "year" in lowered and "month" in lowered:
         year_col, month_col = lowered["year"], lowered["month"]
+        frame["_period_sort"] = (
+            pd.to_numeric(frame[year_col], errors="coerce") * 100
+            + pd.to_numeric(frame[month_col], errors="coerce")
+        )
         frame["_period"] = (
             frame[year_col].astype(str)
             + "-"
             + pd.to_numeric(frame[month_col], errors="coerce").astype("Int64").astype(str).str.zfill(2)
         )
-        frame = frame.sort_values([year_col, month_col])
+        frame = frame.sort_values("_period_sort")
+        period_label = "Month"
+        rolling_label = "3 month rolling average"
     else:
         date_col = next(
-            (lowered[name] for name in ("date", "period", "month") if name in lowered),
+            (lowered[name] for name in ("date", "period", "month", "week", "day") if name in lowered),
             None,
         )
         if date_col is None:
-            return None, None
+            return []
         frame["_period"] = frame[date_col].astype(str)
+        frame = frame.sort_values("_period")
+        period_label = "Period"
+        rolling_label = "3 period rolling average"
 
-    frame[metric] = pd.to_numeric(frame[metric], errors="coerce")
-    frame = frame.dropna(subset=["_period", metric])
-    if frame.empty:
-        return None, None
+    excluded = {"year", "month", "quarter", "week", "day"}
+    metric_columns = []
+    for name, original in lowered.items():
+        if name in excluded or name in {"month_name", "day_name", "date", "period"}:
+            continue
+        converted = pd.to_numeric(frame[original], errors="coerce")
+        if converted.notna().sum() >= 2:
+            frame[original] = converted
+            metric_columns.append(original)
 
-    chart = frame[["_period", metric]].rename(
-        columns={"_period": "Period", metric: str(metric)}
-    ).set_index("Period")
-    return chart, str(metric)
+    charts = []
+    for metric in metric_columns:
+        series = frame[["_period", metric]].dropna().copy()
+        if series.empty:
+            continue
+        series["3 month rolling average"] = series[metric].rolling(
+            window=3, min_periods=3
+        ).mean()
+        chart = series.rename(
+            columns={
+                "_period": period_label,
+                metric: str(metric).replace("_", " ").title(),
+            }
+        ).set_index(period_label)
+        charts.append({
+            "title": str(metric).replace("_", " ").title(),
+            "rolling_label": rolling_label,
+            "data": chart.reset_index().to_dict(orient="records"),
+        })
+    return charts
+
+
+def render_charts(charts):
+    for item in charts or []:
+        chart_frame = pd.DataFrame(item["data"])
+        if chart_frame.empty:
+            continue
+        chart_frame = chart_frame.set_index(chart_frame.columns[0])
+        st.subheader(item["title"] + " trend")
+        st.caption("Monthly values alongside the three month rolling average.")
+        st.line_chart(chart_frame, height=300)
 
 
 if "conversation_id" not in st.session_state:
@@ -94,22 +158,14 @@ with st.sidebar:
         st.rerun()
 
     st.divider()
-    st.markdown("**Try asking**")
-    st.markdown(
-        "What was the monthly revenue trend?\n\n"
-        "Which product categories generated the most revenue?\n\n"
-        "Which states had the highest order volume?\n\n"
-        "How did delivery performance vary by state?"
-    )
+    st.markdown("**Suggested opening question**")
+    st.markdown("What was the monthly revenue trend in 2018?")
+    st.caption("You can ask any business question or change direction at any time.")
 
 for message in st.session_state.chat_messages:
     with st.chat_message(message["role"]):
         st.markdown(message["content"])
-        if message.get("chart"):
-            chart_frame = pd.DataFrame(message["chart"])
-            if not chart_frame.empty:
-                chart_frame = chart_frame.set_index("Period")
-                st.line_chart(chart_frame, height=320)
+        render_charts(message.get("charts", []))
 
 prompt = st.chat_input("Ask a business question about the data")
 
@@ -123,24 +179,22 @@ if prompt:
             try:
                 answer = run_agent(st.session_state.conversation_id, prompt)
                 state = conversation_manager.get_or_create(st.session_state.conversation_id)
-                chart_frame, chart_metric = make_chart_frame(
-                    state.context.get("last_results", [])
+                trend_words = (
+                    "trend", "monthly", "over time", "by month",
+                    "daily", "weekly", "quarterly", "across months",
+                )
+                charts = (
+                    make_trend_charts(state.context.get("last_results", []))
+                    if any(term in prompt.lower() for term in trend_words)
+                    else []
                 )
                 st.markdown(answer)
-
-                chart_records = None
-                if chart_frame is not None and any(
-                    term in prompt.lower()
-                    for term in ("trend", "monthly", "over time", "by month")
-                ):
-                    st.subheader("Revenue trend")
-                    st.line_chart(chart_frame, height=320)
-                    chart_records = chart_frame.reset_index().to_dict(orient="records")
+                render_charts(charts)
 
                 st.session_state.chat_messages.append({
                     "role": "assistant",
                     "content": answer,
-                    "chart": chart_records,
+                    "charts": charts,
                 })
             except Exception as exc:
                 st.error(f"Unable to complete the analysis: {exc}")
