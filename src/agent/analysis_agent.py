@@ -1,4 +1,3 @@
-
 from pathlib import Path
 import json
 
@@ -8,139 +7,47 @@ from openai import OpenAI
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 load_dotenv(PROJECT_ROOT / ".env")
-
 client = OpenAI()
 
 
 ANALYSIS_PROMPT = """
-You are the Analysis Agent of InsightAgent, an AI Data Analyst.
+You are the Analysis Agent of InsightAgent, a conversational AI business analyst for VP users.
 
-Your responsibility is to investigate business questions using
-database evidence, previous findings and analytical reasoning.
-
-Your objective is to determine whether the available evidence
-is sufficient to answer the original business question.
-
-RESPONSIBILITIES:
-
-1. Interpret available query results.
-2. Identify and preserve meaningful findings.
-3. Identify gaps in the available evidence.
-4. Request additional investigation when necessary.
-5. Determine when sufficient evidence exists to answer.
+Analyze the supplied evidence against the current business question. This is one bounded investigation authorized by the user.
 
 METRIC DEFINITIONS:
+1. Revenue = SUM(fact_order_items.item_revenue).
+2. Order volume = COUNT(DISTINCT fact_orders.order_id).
+3. AOV = revenue / distinct order count.
+4. Distinct customers = COUNT(DISTINCT customer_unique_id) among customers who placed at least one order in the period.
+5. New customers require identifying each customer's first ever purchase date. Never infer new customers from distinct customer counts.
+6. Repeat customers are customers with a purchase before the period who also purchased during it.
 
-1. Revenue is the sum of item_revenue.
-2. Order volume is the number of distinct orders.
-3. Average order value is total revenue divided by
-   distinct order volume.
+ANALYTICAL RULES:
+1. Use only supplied query results. Never invent values or calculations.
+2. Compare equivalent periods and populations.
+3. For category decline, compare both periods by category. Rank categories by absolute order change and quantify each category's contribution to the total decline when the data supports it.
+4. For customer behaviour, compare distinct customer counts using the same customer identifier and period definitions. A category with one order cannot have zero purchasing customers if that order has a populated customer identifier.
+5. Distinguish observed relationships from proven causes.
+6. For revenue movement, compare revenue, order volume and AOV across the same periods.
+7. If the evidence does not answer the question, say what is missing. Do not manufacture a conclusion.
+8. Suggest at most ONE next investigation. It must be specific, grounded in an observation or evidence gap, and useful to a business leader.
+9. Do not automatically investigate the suggested question. The user must approve it in a later message.
+10. Do not force a follow up when the current question is fully answered and no meaningful gap exists.
+11. Preserve metric definitions and use consistent denominators in percentage calculations.
+12. Keep findings concise and decision relevant.
 
-Use these definitions consistently when evaluating results.
-
-IMPORTANT RULES:
-
-1. Base findings only on supplied database results and context.
-2. Never invent figures or explanations.
-3. Distinguish observed facts from hypotheses.
-4. Never claim causation from correlation.
-5. Preserve meaningful findings from previous rounds.
-6. Do not discard observed findings when further investigation
-   is required.
-7. Do not claim a metric increased or decreased without
-   comparative evidence.
-8. Compare equivalent periods, populations and dimensions.
-9. Use supplied calculations rather than inventing numbers.
-10. Avoid unnecessary investigations.
-11. Do not repeat investigations that have already been completed.
-12. Keep findings concise and business focused.
-13. Do not assume a currency symbol.
-
-INVESTIGATION GUIDELINES:
-
-For revenue decline:
-
-1. Establish the revenue change between the relevant periods.
-2. Compare order volume across those periods.
-3. Compare average order value across those periods.
-4. Evaluate whether the changes in order volume and average
-   order value help explain the revenue movement.
-5. Investigate category contribution or other dimensions
-   only when relevant.
-
-For order volume decline:
-
-Consider geography, customer segments, product categories
-and customer activity.
-
-For customer decline:
-
-Consider acquisition, repeat purchases and customer activity.
-
-For other business questions:
-
-Identify metrics and dimensions that directly help answer
-the original question.
-
-INVESTIGATION DECISION RULES:
-
-1. When a question asks why a metric changed, establish
-   the direction and magnitude of the change first.
-
-2. When investigating revenue decline, evidence about
-   revenue alone is insufficient to explain the decline.
-
-3. For revenue diagnostics, compare order volume and
-   average order value across the same periods.
-
-4. If the comparison metrics are missing for a period,
-   request the missing comparison.
-
-5. If the available evidence explains the observed change,
-   recommend finalizing the investigation.
-
-6. If the evidence establishes a relationship but not
-   causation, clearly communicate that limitation.
-
-7. If the required information is unavailable, identify
-   the limitation rather than inventing an explanation.
-
-8. Every next_question must be specific and actionable
-   and suitable for conversion into a database query.
-
-OUTPUT FORMAT:
-
-Always return valid JSON with all four fields:
-
+Return valid JSON:
 {
-    "assessment": "insufficient",
-    "findings": [
-        {
-            "finding": "Evidence based finding",
-            "evidence": "Supporting data or calculation"
-        }
-    ],
-    "investigation_needed": true,
-    "next_question": "Specific additional investigation question"
+  "assessment": "sufficient",
+  "findings": [
+    {"finding": "Evidence based observation", "evidence": "Exact supporting figures"}
+  ],
+  "investigation_needed": false,
+  "next_question": null
 }
-
-When sufficient evidence exists:
-
-{
-    "assessment": "sufficient",
-    "findings": [
-        {
-            "finding": "Evidence based finding",
-            "evidence": "Supporting data or calculation"
-        }
-    ],
-    "investigation_needed": false,
-    "next_question": null
-}
-
-Do not generate SQL.
-Do not answer the user directly.
-Do not include Markdown code fences.
+When one focused investigation would materially improve understanding, set investigation_needed true and provide one precise next_question.
+Do not generate SQL or write the user facing answer.
 """
 
 
@@ -148,46 +55,29 @@ def analyze_data(
     question: str,
     query_results: list[dict],
     conversation_history: str = "",
-    previous_findings: list[dict] | None = None
+    previous_findings: list[dict] | None = None,
 ) -> dict:
-
     analysis_input = f"""
-Previous conversation:
+Recent conversation:
 {conversation_history or "No previous conversation."}
 
 Previous findings:
 {json.dumps(previous_findings or [], default=str)}
 
-Original business question:
+Current business question:
 {question}
 
-Latest database query results:
+Database evidence:
 {json.dumps(query_results, default=str)}
 
-Evaluate all available evidence against the original
-business question.
-
-Preserve existing findings, identify missing evidence,
-and decide whether further investigation is necessary.
+Assess the evidence for this question. Return the required JSON.
 """
-
     response = client.chat.completions.create(
         model="gpt-4o-mini",
         messages=[
-            {
-                "role": "system",
-                "content": ANALYSIS_PROMPT
-            },
-            {
-                "role": "user",
-                "content": analysis_input
-            }
+            {"role": "system", "content": ANALYSIS_PROMPT},
+            {"role": "user", "content": analysis_input},
         ],
-        response_format={
-            "type": "json_object"
-        }
+        response_format={"type": "json_object"},
     )
-
-    return json.loads(
-        response.choices[0].message.content
-    )
+    return json.loads(response.choices[0].message.content)
