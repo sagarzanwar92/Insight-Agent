@@ -255,4 +255,4 @@ if st.session_state.show_demo_metrics:
     col5.metric("Output tokens", f"{output_tokens:,}")
     col6.metric("Total tokens", f"{total_tokens:,}")
     st.metric("Estimated API cost", f"${estimated_cost:.5f} USD")
-    st.caption("Cost is estimated from recorded token usage at the configured gpt-4o-mini standard token rates. Actual billing may vary with pricing, cached tokens and account terms.")
+    st.caption("Cost is estimated from recorded token usage at the configured model's standard token rates. Actual billing may vary with pricing, cached tokens and account terms.")
