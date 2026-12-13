@@ -9,32 +9,22 @@ DATABASE_PATH = PROJECT_ROOT / "data" / "database" / "insight_agent.duckdb"
 
 
 def query_database(sql: str) -> list[dict]:
-    """
-    Execute one read only SELECT query against the InsightAgent database.
-    Return query results as a list of dictionaries.
-    """
-
+    """Execute one read only SELECT query against the InsightAgent database."""
     if not sql or not sql.strip():
         raise ValueError("SQL query cannot be empty.")
 
-    # Remove optional Markdown code fences from LLM output.
     sql = sql.strip()
-    sql = re.sub(r"^```(?:sql)?\s*", "", sql, flags=re.IGNORECASE)
-    sql = re.sub(r"\s*```$", "", sql).strip()
+    sql = re.sub(r"^\`\`\`(?:sql)?\s*", "", sql, flags=re.IGNORECASE)
+    sql = re.sub(r"\s*\`\`\`$", "", sql).strip()
 
-    # Allow one SELECT or WITH query only.
     if not re.match(r"^(SELECT|WITH)\b", sql, flags=re.IGNORECASE):
         raise ValueError("Only SELECT queries are allowed.")
-
-    # Reject multiple statements.
     if ";" in sql.rstrip(";"):
         raise ValueError("Only one SQL statement is allowed.")
+    if not DATABASE_PATH.exists():
+        raise FileNotFoundError(f"InsightAgent database not found at {DATABASE_PATH}")
 
-    connection = duckdb.connect(
-        str(DATABASE_PATH),
-        read_only=True
-    )
-
+    connection = duckdb.connect(str(DATABASE_PATH), read_only=True)
     try:
         result = connection.execute(sql).fetchdf()
         return result.to_dict(orient="records")
