@@ -1,4 +1,3 @@
-
 from src.agent.planner import create_plan
 from src.agent.sql_agent import generate_sql
 from src.agent.analysis_agent import analyze_data
@@ -8,218 +7,66 @@ from src.conversation.manager import ConversationManager
 
 
 conversation_manager = ConversationManager()
+MAX_INVESTIGATION_ROUNDS = 3
 
-MAX_INVESTIGATION_ROUNDS = 4
+
+def _format_history(messages):
+    return "\n".join(
+        f"{message['role']}: {message['content']}"
+        for message in messages
+    )
 
 
-def run_agent(conversation_id: str, user_message: str):
+def run_agent(conversation_id: str, user_message: str) -> str:
+    """Run one conversational turn and retain context for follow up questions."""
+    if not user_message or not user_message.strip():
+        raise ValueError("Please enter a business question.")
 
     state = conversation_manager.get_or_create(conversation_id)
+    history = _format_history(state.messages)
+    state.messages.append({"role": "user", "content": user_message.strip()})
 
-    # Capture conversation history before adding the latest question.
-    history = "\n".join(
-        f"{message['role']}: {message['content']}"
-        for message in state.messages
-    )
-
-    state.messages.append({
-        "role": "user",
-        "content": user_message
-    })
-
-    # Generate the initial execution plan.
-    plan = create_plan(
-        question=user_message,
-        conversation_history=history
-    )
-
-    print("\nEXECUTION PLAN")
-    print(plan)
-
+    plan = create_plan(question=user_message.strip(), conversation_history=history)
     steps = plan.get("steps", [])
+    all_results, all_findings, investigation_log = [], [], []
 
-    all_results = []
-    all_findings = []
-    investigation_log = []
+    if "query_database" in steps or plan.get("requires_database", False):
+        current_question = user_message.strip()
+        should_analyze = "analyze_data" in steps or plan.get("requires_analysis", False)
+        rounds = MAX_INVESTIGATION_ROUNDS if should_analyze else 1
 
-    # --------------------------------------------------
-    # STEP 1: DATABASE RETRIEVAL AND ITERATIVE ANALYSIS
-    # --------------------------------------------------
-
-    if "query_database" in steps:
-
-        current_question = user_message
-
-        if "analyze_data" in steps:
-
-            for round_number in range(1, MAX_INVESTIGATION_ROUNDS + 1):
-
-                print(
-                    f"\nINVESTIGATION ROUND {round_number}"
-                )
-
-                # Generate SQL for the current investigation.
-                sql = generate_sql(
-                    question=current_question,
-                    conversation_history=history
-                )
-
-                print("\nGENERATED SQL")
-                print(sql)
-
-                # Execute the database query.
-                results = query_database(sql)
-
-                print("\nQUERY RESULTS")
-                print(results)
-
-                all_results.extend(results)
-
-                investigation_log.append({
-                    "question": current_question,
-                    "sql": sql,
-                    "results": results
-                })
-
-                # Build context from previous investigations.
-                previous_context = (
-                    history
-                    + "\nInvestigation history:\n"
-                    + str(investigation_log)
-                )
-
-                # Ask the Analysis Agent to evaluate the evidence.
-                analysis = analyze_data(
-                    question=user_message,
-                    query_results=results,
-                    conversation_history=previous_context,
-                    previous_findings=all_findings
-                )
-
-                print("\nANALYSIS")
-                print(analysis)
-
-                # Preserve findings across investigation rounds.
-                new_findings = analysis.get("findings", [])
-                all_findings.extend(new_findings)
-
-                # Stop when sufficient evidence is available.
-                if (
-                    analysis.get("assessment") == "sufficient"
-                    or not analysis.get("investigation_needed", False)
-                ):
-                    print("\nSUFFICIENT EVIDENCE FOUND")
-                    break
-
-                # Identify the next investigation.
-                next_question = analysis.get("next_question")
-
-                if not next_question:
-                    print("\nNO FURTHER INVESTIGATION QUESTION")
-                    break
-
-                current_question = next_question
-
-            else:
-                print(
-                    "\nMAXIMUM INVESTIGATION ROUNDS REACHED"
-                )
-
-        else:
-
-            # Simple descriptive questions need only one query.
-            sql = generate_sql(
-                question=user_message,
-                conversation_history=history
-            )
-
-            print("\nGENERATED SQL")
-            print(sql)
-
+        for _ in range(rounds):
+            sql = generate_sql(question=current_question, conversation_history=history)
             results = query_database(sql)
-
-            print("\nQUERY RESULTS")
-            print(results)
-
             all_results.extend(results)
+            investigation_log.append({"question": current_question, "sql": sql, "results": results})
 
-            investigation_log.append({
-                "question": user_message,
-                "sql": sql,
-                "results": results
-            })
+            if not should_analyze:
+                break
 
-    # --------------------------------------------------
-    # STEP 2: VISUALIZATION PLACEHOLDER
-    # --------------------------------------------------
-
-    if "create_visualization" in steps:
-
-        print("\nVISUALIZATION")
-        print(
-            "Visualization will be implemented in a later milestone."
-        )
-
-    # --------------------------------------------------
-    # STEP 3: PREPARE EVIDENCE FOR RESPONSE GENERATION
-    # --------------------------------------------------
+            analysis = analyze_data(
+                question=user_message.strip(),
+                query_results=results,
+                conversation_history=history + "\nInvestigation history:\n" + str(investigation_log),
+                previous_findings=all_findings,
+            )
+            all_findings.extend(analysis.get("findings", []))
+            next_question = analysis.get("next_question")
+            if analysis.get("assessment") == "sufficient" or not analysis.get("investigation_needed", False) or not next_question:
+                break
+            current_question = next_question
 
     response_context = history
-
     if investigation_log:
-        response_context += (
-            "\nInvestigation history:\n"
-            + str(investigation_log)
-        )
-
+        response_context += "\nInvestigation history:\n" + str(investigation_log)
     if all_findings:
-        response_context += (
-            "\nConsolidated findings:\n"
-            + str(all_findings)
-        )
-
-    # --------------------------------------------------
-    # STEP 4: GENERATE FINAL BUSINESS RESPONSE
-    # --------------------------------------------------
+        response_context += "\nConsolidated findings:\n" + str(all_findings)
 
     answer = generate_response(
-        question=user_message,
+        question=user_message.strip(),
         results=all_results,
-        conversation_history=response_context
+        conversation_history=response_context,
     )
-
-    print("\nINSIGHTAGENT ANSWER")
-    print(answer)
-
-    # Save the final answer for future follow up questions.
-    state.messages.append({
-        "role": "assistant",
-        "content": answer
-    })
-
+    state.messages.append({"role": "assistant", "content": answer})
     conversation_manager.save(state)
-
     return answer
-
-
-if __name__ == "__main__":
-
-    conversation_id = "local-test-session"
-
-    while True:
-
-        question = input(
-            "\nAsk a business question (or type 'exit'): "
-        )
-
-        if question.strip().lower() == "exit":
-            break
-
-        if not question.strip():
-            continue
-
-        try:
-            run_agent(conversation_id, question)
-
-        except Exception as error:
-            print(f"\nAgent error: {error}")
