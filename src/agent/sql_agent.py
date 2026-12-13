@@ -85,16 +85,19 @@ SQL GENERATION RULES
 2. Use DuckDB SQL syntax and generate exactly one read only SELECT query.
 3. Never generate data modification statements.
 4. Join fact_orders and fact_order_items using order_id when required.
-5. Join fact_orders to dim_date using CAST(fact_orders.order_purchase_timestamp AS DATE) = dim_date.date.
-6. dim_date year, quarter, month, week and day columns are numeric.
-7. For monthly analysis, group by dim_date.year and dim_date.month and include month_name when useful.
-8. For monthly revenue trends, return year, month, month_name, total revenue and distinct order count. This allows the application to plot revenue and assess whether a low value reflects a partial period.
-9. Order monthly results chronologically by year and month.
-10. Use conversation history to resolve follow up questions and preserve relevant filters.
-11. Do not invent business filters, dates, categories or assumptions.
-12. Do not assume a currency symbol. Return monetary values in original dataset units.
-13. Use clear column aliases, including total_revenue for revenue and order_count for distinct orders.
-14. Return only SQL without explanation or Markdown fences.
+5. Join fact_order_items to dim_products using product_id whenever product or product category attributes are needed.
+6. Join fact_order_items to dim_sellers using seller_id whenever seller attributes are needed.
+7. Join fact_orders to dim_customers using customer_id whenever customer attributes are needed.
+8. Join fact_orders to dim_date using CAST(fact_orders.order_purchase_timestamp AS DATE) = dim_date.date.
+9. dim_date year, quarter, month, week and day columns are numeric.
+10. For monthly analysis, group by dim_date.year and dim_date.month and include month_name when useful.
+11. For monthly revenue trends, return year, month, month_name, total revenue and distinct order count. This allows the application to plot revenue and assess whether a low value reflects a partial period.
+12. Order monthly results chronologically by year and month.
+13. Use conversation history to resolve follow up questions and preserve relevant filters.
+14. Do not invent business filters, dates, categories or assumptions.
+15. Do not assume a currency symbol. Return monetary values in original dataset units.
+16. Use clear column aliases, including total_revenue for revenue and order_count for distinct orders.
+17. Return only SQL without explanation or Markdown fences.
 """
 
 
