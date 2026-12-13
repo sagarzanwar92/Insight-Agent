@@ -42,7 +42,10 @@ require_demo_password()
 api_key = get_setting("OPENAI_API_KEY")
 if api_key:
     os.environ["OPENAI_API_KEY"] = api_key
-os.environ["OPENAI_MODEL"] = get_setting("OPENAI_MODEL", "gpt-5.4-mini")
+os.environ["OPENAI_PLANNER_MODEL"] = get_setting("OPENAI_PLANNER_MODEL", "gpt-6-luna")
+os.environ["OPENAI_SQL_MODEL"] = get_setting("OPENAI_SQL_MODEL", "gpt-5.4-mini")
+os.environ["OPENAI_ANALYSIS_MODEL"] = get_setting("OPENAI_ANALYSIS_MODEL", "gpt-5.4-mini")
+os.environ["OPENAI_RESPONSE_MODEL"] = get_setting("OPENAI_RESPONSE_MODEL", "gpt-6-luna")
 
 st.title("InsightAgent")
 st.caption("Your conversational AI business analyst")
@@ -259,6 +262,8 @@ if prompt:
 
 
 if st.session_state.show_demo_metrics:
+    from src.telemetry import AGENT_MODEL_ALLOCATION
+
     st.divider()
     st.header("Demo performance")
     usage = st.session_state.demo_usage
@@ -269,13 +274,69 @@ if st.session_state.show_demo_metrics:
     total_tokens = sum(item.get("total_tokens", 0) for item in usage)
     api_calls = sum(item.get("api_calls", 0) for item in usage)
     estimated_cost = sum(item.get("estimated_cost_usd", 0) for item in usage)
-    col1, col2, col3 = st.columns(3)
-    col1.metric("Business questions", total_questions)
-    col2.metric("Total processing time", f"{total_seconds:.1f} sec")
-    col3.metric("API calls", api_calls)
-    col4, col5, col6 = st.columns(3)
-    col4.metric("Input tokens", f"{input_tokens:,}")
-    col5.metric("Output tokens", f"{output_tokens:,}")
-    col6.metric("Total tokens", f"{total_tokens:,}")
-    st.metric("Estimated API cost", f"${estimated_cost:.5f} USD")
-    st.caption("Cost is estimated from recorded token usage at the configured model's standard token rates. Actual billing may vary with pricing, cached tokens and account terms.")
+
+    metric_cols = st.columns(4)
+    metric_cols[0].metric("Estimated API cost", f"${estimated_cost:.5f}")
+    metric_cols[1].metric("Total tokens", f"{total_tokens:,}")
+    metric_cols[2].metric("Questions answered", total_questions)
+    metric_cols[3].metric("API calls", api_calls)
+
+    st.subheader("Optimised model allocation")
+    economical_model = "gpt-6-luna"
+    advanced_model = "gpt-5.4-mini"
+    economical_agents = [name for name, model in AGENT_MODEL_ALLOCATION.items() if model == economical_model]
+    advanced_agents = [name for name, model in AGENT_MODEL_ALLOCATION.items() if model == advanced_model]
+
+    allocation_cols = st.columns(2)
+    allocation_cols[0].markdown(
+        "### 50%\n**Economical**\n\n"
+        + economical_model
+        + "\n\n"
+        + " · ".join(economical_agents)
+    )
+    allocation_cols[1].markdown(
+        "### 50%\n**Advanced**\n\n"
+        + advanced_model
+        + "\n\n"
+        + " · ".join(advanced_agents)
+    )
+
+    with st.expander("Token usage and cost breakdown"):
+        detail_cols = st.columns(3)
+        detail_cols[0].metric("Input tokens", f"{input_tokens:,}")
+        detail_cols[1].metric("Output tokens", f"{output_tokens:,}")
+        detail_cols[2].metric("Processing time", f"{total_seconds:.1f} sec")
+
+        model_totals = {}
+        for item in usage:
+            for model_name, model_data in item.get("model_usage", {}).items():
+                entry = model_totals.setdefault(model_name, {
+                    "input_tokens": 0,
+                    "output_tokens": 0,
+                    "api_calls": 0,
+                    "estimated_cost_usd": 0.0,
+                })
+                for key in ("input_tokens", "output_tokens", "api_calls"):
+                    entry[key] += model_data.get(key, 0)
+                entry["estimated_cost_usd"] += model_data.get("estimated_cost_usd", 0)
+
+        if model_totals:
+            st.dataframe(
+                [
+                    {
+                        "Model": model_name,
+                        "API calls": values["api_calls"],
+                        "Input tokens": values["input_tokens"],
+                        "Output tokens": values["output_tokens"],
+                        "Estimated cost (USD)": round(values["estimated_cost_usd"], 6),
+                    }
+                    for model_name, values in model_totals.items()
+                ],
+                hide_index=True,
+                use_container_width=True,
+            )
+
+    st.caption(
+        "Model selection is matched to task complexity. Cost estimates use standard token rates, "
+        "including cached input where usage details are returned. Actual billing may vary."
+    )
