@@ -2,7 +2,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.telemetry import MODEL_NAME, record_usage
+from src.telemetry import RESPONSE_MODEL, record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -52,7 +52,7 @@ def generate_response(
     conversation_history: str = "",
 ) -> str:
     response = client.chat.completions.create(
-        model=MODEL_NAME,
+        model=RESPONSE_MODEL,
         messages=[
             {"role": "system", "content": RESPONSE_PROMPT},
             {
@@ -72,5 +72,5 @@ Write the business answer.
             },
         ],
     )
-    record_usage(response, "response")
+    record_usage(response, "response", model=RESPONSE_MODEL)
     return response.choices[0].message.content.strip()
