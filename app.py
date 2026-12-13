@@ -42,6 +42,7 @@ require_demo_password()
 api_key = get_setting("OPENAI_API_KEY")
 if api_key:
     os.environ["OPENAI_API_KEY"] = api_key
+os.environ["OPENAI_MODEL"] = get_setting("OPENAI_MODEL", "gpt-5.4-mini")
 
 st.title("InsightAgent")
 st.caption("Your conversational AI business analyst")
