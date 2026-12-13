@@ -100,7 +100,9 @@ SQL GENERATION RULES
 16. Do not assume a currency symbol. Return monetary values in original dataset units.
 17. Use clear column aliases, including total_revenue for revenue and order_count for distinct orders.
 18. Qualify all column references with table aliases whenever more than one table is used. Never use an unqualified column name that exists in multiple joined tables, including inside subqueries.
-19. Return only SQL without explanation or Markdown fences.
+19. DuckDB DATEDIFF requires the date part as its first argument: DATEDIFF('day', start_timestamp, end_timestamp). Never use the two argument DATEDIFF form.
+20. For delivery duration, calculate elapsed days from order_purchase_timestamp to order_delivered_customer_date using DATEDIFF('day', fact_orders.order_purchase_timestamp, fact_orders.order_delivered_customer_date). Exclude rows where either timestamp is NULL. Do not substitute COALESCE values that change the meaning of actual delivery time.
+21. Return only SQL without explanation or Markdown fences.
 """
 
 
