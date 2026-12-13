@@ -150,8 +150,10 @@ def make_trend_charts(rows):
             ) else "sum"
             series = series.groupby("_period", as_index=False)[metric].agg(aggregation)
         rolling_source = series[metric].copy()
-        if partial_final_period and len(rolling_source) == len(frame):
-            rolling_source.iloc[-1] = float("nan")
+        if partial_final_period:
+            rolling_source = rolling_source.where(
+                series["_period"] != series["_period"].max()
+            )
         series["3 month rolling average"] = rolling_source.rolling(
             window=3, min_periods=3
         ).mean()
