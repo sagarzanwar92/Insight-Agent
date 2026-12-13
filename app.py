@@ -148,6 +148,12 @@ if "conversation_id" not in st.session_state:
 if "chat_messages" not in st.session_state:
     st.session_state.chat_messages = []
 
+if "demo_usage" not in st.session_state:
+    st.session_state.demo_usage = []
+
+if "show_demo_metrics" not in st.session_state:
+    st.session_state.show_demo_metrics = False
+
 with st.sidebar:
     st.subheader("Demo")
     st.caption("Prototype data: Brazilian e commerce orders from Olist.")
@@ -161,6 +167,8 @@ with st.sidebar:
     st.markdown("**Suggested opening question**")
     st.markdown("What was the monthly revenue trend in 2018?")
     st.caption("You can ask any business question or change direction at any time.")
+    if st.button("Show demo performance summary", use_container_width=True):
+        st.session_state.show_demo_metrics = True
 
 for message in st.session_state.chat_messages:
     with st.chat_message(message["role"]):
@@ -191,6 +199,10 @@ if prompt:
                 st.markdown(answer)
                 render_charts(charts)
 
+                telemetry = state.context.get("last_telemetry", {})
+                if telemetry:
+                    st.session_state.demo_usage.append(telemetry)
+
                 st.session_state.chat_messages.append({
                     "role": "assistant",
                     "content": answer,
@@ -198,3 +210,26 @@ if prompt:
                 })
             except Exception as exc:
                 st.error(f"Unable to complete the analysis: {exc}")
+
+
+if st.session_state.show_demo_metrics:
+    st.divider()
+    st.header("Demo performance")
+    usage = st.session_state.demo_usage
+    total_questions = len(usage)
+    total_seconds = sum(item.get("elapsed_seconds", 0) for item in usage)
+    input_tokens = sum(item.get("input_tokens", 0) for item in usage)
+    output_tokens = sum(item.get("output_tokens", 0) for item in usage)
+    total_tokens = sum(item.get("total_tokens", 0) for item in usage)
+    api_calls = sum(item.get("api_calls", 0) for item in usage)
+    estimated_cost = sum(item.get("estimated_cost_usd", 0) for item in usage)
+    col1, col2, col3 = st.columns(3)
+    col1.metric("Business questions", total_questions)
+    col2.metric("Total processing time", f"{total_seconds:.1f} sec")
+    col3.metric("API calls", api_calls)
+    col4, col5, col6 = st.columns(3)
+    col4.metric("Input tokens", f"{input_tokens:,}")
+    col5.metric("Output tokens", f"{output_tokens:,}")
+    col6.metric("Total tokens", f"{total_tokens:,}")
+    st.metric("Estimated API cost", f"${estimated_cost:.5f} USD")
+    st.caption("Cost is estimated from recorded token usage at the configured gpt-4o-mini standard token rates. Actual billing may vary with pricing, cached tokens and account terms.")
