@@ -34,6 +34,7 @@ For a private temporary Streamlit deployment, configure these values in Streamli
 
 ```toml
 OPENAI_API_KEY = "your_api_key"
+OPENAI_MODEL = "gpt-5.4-mini"
 DEMO_PASSWORD = "a_strong_temporary_password"
 ```
 
