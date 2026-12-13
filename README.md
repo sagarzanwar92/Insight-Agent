@@ -41,7 +41,7 @@ The password gate is enabled when `DEMO_PASSWORD` is configured. Keep the reposi
 
 The DuckDB database is intentionally excluded from Git. A hosted deployment also needs the database file at `data/database/insight_agent.duckdb`. Prepare and provide that file through an appropriate private deployment process before publishing the app. Do not assume the app is deployable until the hosted database path is verified.
 
-Use an OpenAI project key dedicated to the demo and set a spending limit in the OpenAI platform. The app's final demo summary reports measured question count, elapsed processing time, API calls, input and output tokens, and an estimated API cost. Cost estimation uses the configured standard gpt-4o-mini token rates and should be checked against current pricing before recording.
+Use an OpenAI project key dedicated to the demo and set a spending limit in the OpenAI platform. The app's final demo summary reports measured question count, elapsed processing time, API calls, input and output tokens, and an estimated API cost. Cost estimation uses the configured model's standard input and output token rates. The default is gpt-5.4-mini. Review the rates in src/telemetry.py whenever the model or API pricing changes.
 
 ## Validation
 
