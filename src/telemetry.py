@@ -1,10 +1,12 @@
+import os
 from contextvars import ContextVar
 from time import perf_counter
 
 _current_turn = ContextVar("insightagent_turn", default=None)
+MODEL_NAME = os.getenv("OPENAI_MODEL", "gpt-5.4-mini")
 
 MODEL_PRICING_PER_MILLION = {
-    # Standard API pricing for gpt-4o-mini. Review before recording if model changes.
+    "gpt-5.4-mini": {"input": 0.75, "output": 4.50},
     "gpt-4o-mini": {"input": 0.15, "output": 0.60},
 }
 
@@ -19,7 +21,7 @@ def start_turn():
     })
 
 
-def record_usage(response, stage, model="gpt-4o-mini"):
+def record_usage(response, stage, model=None):
     turn = _current_turn.get()
     if turn is None:
         return
@@ -39,12 +41,13 @@ def finish_turn():
     if turn is None:
         return {}
     elapsed = perf_counter() - turn["started_at"]
-    pricing = MODEL_PRICING_PER_MILLION["gpt-4o-mini"]
+    pricing = MODEL_PRICING_PER_MILLION[MODEL_NAME]
     cost = (
         turn["input_tokens"] * pricing["input"]
         + turn["output_tokens"] * pricing["output"]
     ) / 1_000_000
     result = {
+        "model": MODEL_NAME,
         "elapsed_seconds": round(elapsed, 2),
         "input_tokens": turn["input_tokens"],
         "output_tokens": turn["output_tokens"],
