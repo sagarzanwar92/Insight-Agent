@@ -1,5 +1,5 @@
 from src.agent.planner import create_plan
-from src.agent.sql_agent import generate_sql
+from src.agent.sql_agent import generate_sql, repair_sql
 from src.agent.analysis_agent import analyze_data
 from src.agent.response_agent import generate_response
 from src.tools.database_tools import query_database
@@ -84,7 +84,19 @@ def run_agent(conversation_id: str, user_message: str) -> str:
             question=effective_question,
             conversation_history=history,
         )
-        results = query_database(sql)
+        try:
+            results = query_database(sql)
+        except Exception as first_error:
+            # One bounded repair attempt for SQL syntax or binder errors.
+            repaired_sql = repair_sql(
+                question=effective_question,
+                failed_sql=sql,
+                database_error=str(first_error),
+                conversation_history=history,
+            )
+            sql = repaired_sql
+            results = query_database(sql)
+
         compact_results = _compact_results(results)
 
         if (
