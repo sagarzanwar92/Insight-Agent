@@ -64,7 +64,6 @@ RULES
 13. For category revenue diagnostics, also return distinct order counts per category per period, average monthly order counts (period order count divided by month count), and category AOV (category revenue divided by distinct category orders) for both periods. Use COUNT(DISTINCT order_id) to avoid item rows multiplying order counts. Compare AOV and order volume as supporting drivers, while keeping revenue contribution as the primary ranking.
 14. For category order decline, return both comparison periods for every category, order counts, absolute change and percentage change. Rank by absolute contribution to total order decline. Avoid returning only the lowest categories in the later period.
 15. For customer analysis by category and period, count distinct customer_unique_id. Ensure the query includes both requested periods and the same category filter. Do not return zero customers for a group that has an order with a non null customer_unique_id.
-12. For customer analysis by category and period, count distinct customer_unique_id. Ensure the query includes both requested periods and the same category filter. Do not return zero customers for a group that has an order with a non null customer_unique_id.
 13. When calculating first time customers, derive each customer's first order date across all available history before grouping by reporting period.
 14. Use COUNT(DISTINCT ...) for orders and customers to prevent item joins multiplying counts.
 15. Qualify every column in multi table queries, including subqueries.
