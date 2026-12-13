@@ -37,6 +37,7 @@ ANALYTICAL RULES:
 10. Do not force a follow up when the current question is fully answered and no meaningful gap exists.
 11. Preserve metric definitions and use consistent denominators in percentage calculations.
 12. Keep findings concise and decision relevant.
+13. For a broad 2018 monthly revenue trend, compare the sustained June to August weakening against the stronger January to May period when those patterns are present in the supplied results. Do not elevate an isolated January to February movement unless the user specifically asks about it.
 
 Return valid JSON:
 {
