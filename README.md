@@ -34,7 +34,10 @@ For a private temporary Streamlit deployment, configure these values in Streamli
 
 ```toml
 OPENAI_API_KEY = "your_api_key"
-OPENAI_MODEL = "gpt-5.4-mini"
+OPENAI_PLANNER_MODEL = "gpt-6-luna"
+OPENAI_SQL_MODEL = "gpt-5.4-mini"
+OPENAI_ANALYSIS_MODEL = "gpt-5.4-mini"
+OPENAI_RESPONSE_MODEL = "gpt-6-luna"
 DEMO_PASSWORD = "a_strong_temporary_password"
 ```
 
@@ -42,7 +45,7 @@ The password gate is enabled when `DEMO_PASSWORD` is configured. Keep the reposi
 
 The DuckDB database is intentionally excluded from Git. A hosted deployment also needs the database file at `data/database/insight_agent.duckdb`. Prepare and provide that file through an appropriate private deployment process before publishing the app. Do not assume the app is deployable until the hosted database path is verified.
 
-Use an OpenAI project key dedicated to the demo and set a spending limit in the OpenAI platform. The app's final demo summary reports measured question count, elapsed processing time, API calls, input and output tokens, and an estimated API cost. Cost estimation uses the configured model's standard input and output token rates. The default is gpt-5.4-mini. Review the rates in src/telemetry.py whenever the model or API pricing changes.
+Use an OpenAI project key dedicated to the demo and set a spending limit in the OpenAI platform. The app's final demo summary reports measured question count, elapsed processing time, API calls, input and output tokens, and estimated API cost by model. The Planner and Response Agent default to gpt-6-luna. The SQL Agent and Analysis Agent default to gpt-5.4-mini. Cost estimation uses each model's standard token rates, including cached input when usage details are returned. Review the rates in src/telemetry.py whenever model configuration or API pricing changes.
 
 ## Validation
 
