@@ -109,12 +109,31 @@ def make_trend_charts(rows):
             frame[original] = converted
             metric_columns.append(original)
 
+    order_count_col = next(
+        (original for name, original in lowered.items()
+         if "order_count" in name or name in {"orders", "order_volume"}),
+        None,
+    )
+    partial_final_period = False
+    if order_count_col is not None and len(frame) >= 4:
+        counts = pd.to_numeric(frame[order_count_col], errors="coerce")
+        prior_median = counts.iloc[:-1].median()
+        partial_final_period = bool(
+            pd.notna(counts.iloc[-1])
+            and pd.notna(prior_median)
+            and prior_median > 0
+            and counts.iloc[-1] < prior_median * 0.25
+        )
+
     charts = []
     for metric in metric_columns:
         series = frame[["_period", metric]].dropna().copy()
         if series.empty:
             continue
-        series["3 month rolling average"] = series[metric].rolling(
+        rolling_source = series[metric].copy()
+        if partial_final_period and len(rolling_source) == len(frame):
+            rolling_source.iloc[-1] = float("nan")
+        series["3 month rolling average"] = rolling_source.rolling(
             window=3, min_periods=3
         ).mean()
         chart = series.rename(
@@ -126,6 +145,7 @@ def make_trend_charts(rows):
         charts.append({
             "title": str(metric).replace("_", " ").title(),
             "rolling_label": rolling_label,
+            "partial_final_period_excluded": partial_final_period,
             "data": chart.reset_index().to_dict(orient="records"),
         })
     return charts
@@ -138,7 +158,10 @@ def render_charts(charts):
             continue
         chart_frame = chart_frame.set_index(chart_frame.columns[0])
         st.subheader(item["title"] + " trend")
-        st.caption("Monthly values alongside the " + item["rolling_label"] + ".")
+        caption = "Monthly values alongside the " + item["rolling_label"] + "."
+        if item.get("partial_final_period_excluded"):
+            caption += " The unusually low final period is excluded from the rolling average because its order count suggests incomplete coverage."
+        st.caption(caption)
         st.line_chart(chart_frame, height=300)
 
 
