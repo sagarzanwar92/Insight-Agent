@@ -3,7 +3,7 @@ import json
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.telemetry import MODEL_NAME, record_usage
+from src.telemetry import ANALYSIS_MODEL, record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -75,12 +75,12 @@ Database evidence:
 Assess the evidence for this question. Return the required JSON.
 """
     response = client.chat.completions.create(
-        model=MODEL_NAME,
+        model=ANALYSIS_MODEL,
         messages=[
             {"role": "system", "content": ANALYSIS_PROMPT},
             {"role": "user", "content": analysis_input},
         ],
         response_format={"type": "json_object"},
     )
-    record_usage(response, "analysis")
+    record_usage(response, "analysis", model=ANALYSIS_MODEL)
     return json.loads(response.choices[0].message.content)
