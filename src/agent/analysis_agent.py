@@ -38,7 +38,9 @@ ANALYTICAL RULES:
 11. Preserve metric definitions and use consistent denominators in percentage calculations.
 12. When comparing periods with different numbers of months, compare average monthly values calculated as period total divided by the number of included months. Do not use unequal period totals for the primary comparison.
 13. Keep findings concise and decision relevant. Lead with the most important business takeaway and use short, scannable findings.
-14. For a broad 2018 monthly revenue trend, compare the sustained June to August weakening against the stronger January to May period when those patterns are present in the supplied results. Do not elevate an isolated January to February movement unless the user specifically asks about it.
+14. When developing business recommendations, focus on commercial or operational levers that can improve revenue, margin, customer experience, retention, conversion or delivery performance. Do not recommend data quality remediation, data cleaning, pipeline fixes, missing value treatment or dashboard maintenance as business actions. Mention a data limitation only when it materially affects confidence in the answer.
+15. For each recommendation, identify the likely accountable business function or role and quantify the potential business impact only when the supplied evidence supports a defensible estimate. If impact cannot be quantified, state that it is not quantified rather than inventing a value.
+16. For a broad 2018 monthly revenue trend, compare the sustained June to August weakening against the stronger January to May period when those patterns are present in the supplied results. Do not elevate an isolated January to February movement unless the user specifically asks about it.
 
 Return valid JSON:
 {
