@@ -5,17 +5,22 @@ from src.agent.response_agent import generate_response
 from src.tools.database_tools import query_database
 from src.conversation.manager import ConversationManager
 import json
+import re
 
 
 conversation_manager = ConversationManager()
-MAX_INVESTIGATION_ROUNDS = 3
 MAX_HISTORY_CHARS = 12000
 MAX_RESULT_ROWS_FOR_LLM = 100
 MAX_FINDINGS = 20
 
+APPROVAL_PATTERN = re.compile(
+    r"^\\s*(yes|yeah|yep|sure|go ahead|please do|let'?s do that|"
+    r"let'?s investigate|investigate that|proceed|do it|check that)\\b",
+    re.IGNORECASE,
+)
+
 
 def _format_history(messages):
-    """Keep a bounded recent conversational window."""
     recent = messages[-8:]
     formatted = "\\n".join(
         f"{message['role']}: {str(message['content'])[:2500]}"
@@ -25,7 +30,6 @@ def _format_history(messages):
 
 
 def _compact_results(results):
-    """Prevent large query outputs from exhausting model context."""
     compact = []
     for row in results[:MAX_RESULT_ROWS_FOR_LLM]:
         compact.append({
@@ -34,94 +38,99 @@ def _compact_results(results):
         })
     if len(results) > MAX_RESULT_ROWS_FOR_LLM:
         compact.append({
-            "_notice": (
-                f"Showing {MAX_RESULT_ROWS_FOR_LLM} of {len(results)} rows. "
-                "Use an aggregated query for complete analysis."
-            )
+            "_notice": f"Showing {MAX_RESULT_ROWS_FOR_LLM} of {len(results)} rows."
         })
     return compact
 
 
-def _compact_findings(findings):
-    return findings[-MAX_FINDINGS:]
-
-
 def run_agent(conversation_id: str, user_message: str) -> str:
-    """Run one conversational turn with bounded context and evidence."""
     if not user_message or not user_message.strip():
         raise ValueError("Please enter a business question.")
 
     state = conversation_manager.get_or_create(conversation_id)
     history = _format_history(state.messages)
-    state.messages.append({"role": "user", "content": user_message.strip()})
+    message = user_message.strip()
+    pending = state.context.get("pending_investigation")
+    approved = bool(pending and APPROVAL_PATTERN.search(message))
 
+    effective_question = pending if approved else message
+    if approved:
+        state.context["pending_investigation"] = None
+
+    state.messages.append({"role": "user", "content": message})
     plan = create_plan(
-        question=user_message.strip(),
+        question=effective_question,
         conversation_history=history,
+        pending_investigation=pending if not approved else None,
+        is_approval=approved,
     )
-    steps = plan.get("steps", [])
-    all_results, all_findings = [], []
-    investigation_summaries = []
 
-    if "query_database" in steps or plan.get("requires_database", False):
-        current_question = user_message.strip()
-        should_analyze = (
-            "analyze_data" in steps or plan.get("requires_analysis", False)
+    results = []
+    findings = []
+    sql = None
+    analysis = {}
+    should_query = (
+        "query_database" in plan.get("steps", [])
+        or plan.get("requires_database", False)
+        or approved
+    )
+
+    if should_query:
+        sql = generate_sql(
+            question=effective_question,
+            conversation_history=history,
         )
-        rounds = MAX_INVESTIGATION_ROUNDS if should_analyze else 1
+        results = query_database(sql)
+        compact_results = _compact_results(results)
 
-        for _ in range(rounds):
-            sql = generate_sql(
-                question=current_question,
-                conversation_history=history,
-            )
-            results = query_database(sql)
-            all_results.extend(results)
-            compact_results = _compact_results(results)
-
-            investigation_summaries.append({
-                "question": current_question,
-                "result_row_count": len(results),
-                "sample_results": compact_results,
-            })
-
-            if not should_analyze:
-                break
-
+        if (
+            "analyze_data" in plan.get("steps", [])
+            or plan.get("requires_analysis", False)
+            or approved
+        ):
             analysis = analyze_data(
-                question=user_message.strip(),
+                question=effective_question,
                 query_results=compact_results,
                 conversation_history=history,
-                previous_findings=_compact_findings(all_findings),
+                previous_findings=state.context.get("findings", []),
             )
-            all_findings.extend(analysis.get("findings", []))
-            all_findings = _compact_findings(all_findings)
+            findings = analysis.get("findings", [])[-MAX_FINDINGS:]
 
-            next_question = analysis.get("next_question")
-            if (
-                analysis.get("assessment") == "sufficient"
-                or not analysis.get("investigation_needed", False)
-                or not next_question
-            ):
-                break
-            current_question = next_question
+    suggested = analysis.get("next_question")
+    if analysis.get("investigation_needed") and suggested:
+        state.context["pending_investigation"] = suggested
+    elif approved or analysis.get("assessment") == "sufficient":
+        state.context["pending_investigation"] = None
 
     response_context = {
         "recent_conversation": history,
-        "investigation_summaries": investigation_summaries,
-        "consolidated_findings": all_findings,
+        "investigation_question": effective_question,
+        "investigation_findings": findings,
+        "suggested_next_investigation": (
+            state.context.get("pending_investigation")
+        ),
+        "investigation_approved": approved,
     }
 
     answer = generate_response(
-        question=user_message.strip(),
-        results=_compact_results(all_results),
+        question=message,
+        results=_compact_results(results),
         conversation_history=json.dumps(response_context, default=str),
     )
 
-    # Keep full evidence for the UI, while model prompts receive bounded data.
-    state.context["last_results"] = all_results
-    state.context["last_question"] = user_message.strip()
+    state.context["last_results"] = results
+    state.context["last_question"] = message
+    state.context["last_effective_question"] = effective_question
     state.context["last_plan"] = plan
+    state.context["last_sql"] = sql
+    state.context["last_analysis"] = analysis
+    state.context["last_investigation_log"] = [{
+        "question": effective_question,
+        "sql": sql,
+        "row_count": len(results),
+        "results": _compact_results(results),
+    }] if sql else []
+    state.context["findings"] = findings
     state.messages.append({"role": "assistant", "content": answer})
     conversation_manager.save(state)
     return answer
