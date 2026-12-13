@@ -14,15 +14,15 @@ MAX_RESULT_ROWS_FOR_LLM = 100
 MAX_FINDINGS = 20
 
 APPROVAL_PATTERN = re.compile(
-    r"^\\s*(yes|yeah|yep|sure|go ahead|please do|let'?s do that|"
-    r"let'?s investigate|investigate that|proceed|do it|check that)\\b",
+    r"^\s*(yes|yeah|yep|sure|go ahead|please do|let'?s do that|"
+    r"let'?s investigate|investigate that|proceed|do it|check that)\b",
     re.IGNORECASE,
 )
 
 
 def _format_history(messages):
     recent = messages[-8:]
-    formatted = "\\n".join(
+    formatted = "\n".join(
         f"{message['role']}: {str(message['content'])[:2500]}"
         for message in recent
     )
@@ -55,6 +55,9 @@ def run_agent(conversation_id: str, user_message: str) -> str:
 
     effective_question = pending if approved else message
     if approved:
+        state.context["pending_investigation"] = None
+    elif pending:
+        # A different question changes direction; discard the stale suggestion.
         state.context["pending_investigation"] = None
 
     state.messages.append({"role": "user", "content": message})
