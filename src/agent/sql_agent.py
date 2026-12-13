@@ -2,7 +2,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from openai import OpenAI
-from src.telemetry import record_usage
+from src.telemetry import MODEL_NAME, record_usage
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -75,7 +75,7 @@ RULES
 
 def generate_sql(question: str, conversation_history: str = "") -> str:
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model=MODEL_NAME,
         messages=[
             {"role": "system", "content": SQL_PROMPT},
             {
