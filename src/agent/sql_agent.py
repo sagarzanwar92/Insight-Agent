@@ -79,7 +79,7 @@ def generate_sql(question: str, conversation_history: str = "") -> str:
             {"role": "system", "content": SQL_PROMPT},
             {
                 "role": "user",
-                "content": f"Conversation history:\\n{conversation_history or 'No previous conversation.'}\\n\\nLatest question:\\n{question}",
+                "content": f"Conversation history:\n{conversation_history or 'No previous conversation.'}\n\nLatest question:\n{question}",
             },
         ],
     )
